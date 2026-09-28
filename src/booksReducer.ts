@@ -4,6 +4,7 @@ export type BooksAction =
   | { type: 'add'; book: NewBook }
   | { type: 'updateCurrent'; id: string; currentTicketNumber: number }
   | { type: 'delete'; id: string }
+  | { type: 'newShift' }
 
 export function booksReducer(books: ScratchOffBook[], action: BooksAction): ScratchOffBook[] {
   switch (action.type) {
@@ -22,5 +23,11 @@ export function booksReducer(books: ScratchOffBook[], action: BooksAction): Scra
       )
     case 'delete':
       return books.filter((book) => book.id !== action.id)
+    case 'newShift':
+      return books.map((book) => ({
+        ...book,
+        startingTicketNumber: book.currentTicketNumber ?? book.startingTicketNumber,
+        currentTicketNumber: null,
+      }))
   }
 }

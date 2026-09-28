@@ -21,6 +21,7 @@ export default function App() {
             dispatch({ type: 'updateCurrent', id, currentTicketNumber })
           }
           onDelete={(id) => dispatch({ type: 'delete', id })}
+          onNewShift={() => dispatch({ type: 'newShift' })}
         />
       </main>
     </>

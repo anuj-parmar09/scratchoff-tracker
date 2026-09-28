@@ -36,6 +36,11 @@ test('ticketsSold counts up from the starting number', () => {
   assert.equal(ticketsSold(book({ startingTicketNumber: 0, currentTicketNumber: 0 })), 0)
 })
 
+test('ticketsSold is zero while the current ticket is empty', () => {
+  assert.equal(ticketsSold(book({ currentTicketNumber: null })), 0)
+  assert.equal(bookTotal(book({ currentTicketNumber: null })), 0)
+})
+
 test('bookTotal multiplies tickets sold by price', () => {
   assert.equal(bookTotal(book()), 125)
   assert.equal(bookTotal(book({ ticketPrice: 50, startingTicketNumber: 0, currentTicketNumber: 3 })), 150)

@@ -8,12 +8,22 @@ type Props = {
 }
 
 export function BookRow({ book, onUpdateCurrent, onDelete }: Props) {
-  const [draft, setDraft] = useState(String(book.currentTicketNumber))
+  const [draft, setDraft] = useState(String(book.currentTicketNumber ?? ''))
   const [error, setError] = useState<string | null>(null)
+  const [savedCurrent, setSavedCurrent] = useState(book.currentTicketNumber)
+  if (savedCurrent !== book.currentTicketNumber) {
+    setSavedCurrent(book.currentTicketNumber)
+    setDraft(String(book.currentTicketNumber ?? ''))
+    setError(null)
+  }
   const label = `game ${book.gameNumber}, book ${book.bookNumber}`
   const errorId = `${book.id}-error`
 
   function save() {
+    if (book.currentTicketNumber === null && draft.trim() === '') {
+      setError(null)
+      return
+    }
     const validationError = validateCurrent(book, draft)
     setError(validationError)
     if (validationError) return

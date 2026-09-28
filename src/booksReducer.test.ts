@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { NewBook } from './book.ts'
+import type { NewBook, ScratchOffBook } from './book.ts'
 import { booksReducer } from './booksReducer.ts'
 
 const newBook: NewBook = {
@@ -11,8 +11,12 @@ const newBook: NewBook = {
   startingTicketNumber: 5,
 }
 
+function freeze(books: ScratchOffBook[]) {
+  return Object.freeze(books) as ScratchOffBook[]
+}
+
 function withOneBook() {
-  return Object.freeze(booksReducer([], { type: 'add', book: newBook }))
+  return freeze(booksReducer([], { type: 'add', book: newBook }))
 }
 
 test('add creates a book whose current ticket equals the starting ticket', () => {
@@ -47,4 +51,29 @@ test('unknown ids leave books unchanged', () => {
   const state = withOneBook()
   assert.deepEqual(booksReducer(state, { type: 'delete', id: 'nope' }), state)
   assert.deepEqual(booksReducer(state, { type: 'updateCurrent', id: 'nope', currentTicketNumber: 9 }), state)
+})
+
+test('newShift moves current to start and empties current', () => {
+  const state = freeze(
+    booksReducer(booksReducer(withOneBook(), { type: 'add', book: { ...newBook, bookNumber: '568' } }), {
+      type: 'updateCurrent',
+      id: '1234-567',
+      currentTicketNumber: 30,
+    }),
+  )
+  const next = booksReducer(state, { type: 'newShift' })
+  assert.deepEqual(
+    next.map((b) => [b.startingTicketNumber, b.currentTicketNumber]),
+    [
+      [30, null],
+      [5, null],
+    ],
+  )
+  assert.equal(state[0].currentTicketNumber, 30)
+})
+
+test('newShift keeps start when current was never entered', () => {
+  const state = booksReducer(withOneBook(), { type: 'newShift' })
+  const next = booksReducer(state, { type: 'newShift' })
+  assert.deepEqual(next, [{ ...newBook, id: '1234-567', currentTicketNumber: null }])
 })

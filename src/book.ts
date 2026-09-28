@@ -9,7 +9,8 @@ export type ScratchOffBook = {
   ticketPrice: TicketPrice
   bookNumber: string
   startingTicketNumber: number
-  currentTicketNumber: number
+  /** Null after a new shift starts, until the current ticket is entered. */
+  currentTicketNumber: number | null
 }
 
 export type NewBook = Omit<ScratchOffBook, 'id' | 'currentTicketNumber'>
@@ -17,7 +18,7 @@ export type NewBook = Omit<ScratchOffBook, 'id' | 'currentTicketNumber'>
 export type NewBookForm = Omit<NewBook, 'startingTicketNumber'> & { startingTicketNumber: string }
 
 export function ticketsSold(book: ScratchOffBook): number {
-  return book.currentTicketNumber - book.startingTicketNumber
+  return book.currentTicketNumber === null ? 0 : book.currentTicketNumber - book.startingTicketNumber
 }
 
 export function bookTotal(book: ScratchOffBook): number {

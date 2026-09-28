@@ -34,6 +34,29 @@ h2 {
   margin-bottom: 0.75rem;
 }
 
+.section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.section-header h2 {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
 input,
 select,
 button {

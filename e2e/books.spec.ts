@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 type Book = { name: string; game: string; book: string; price: string; start: string }
@@ -141,4 +142,60 @@ test('data survives a reload', async ({ page }) => {
   await expect(page.getByLabel('Current ticket for game 1234, book 567')).toHaveValue('30')
   await expect(page.getByLabel('Current ticket for game 2210, book 0042')).toHaveValue('12')
   await expectTotals(page, '37', '$365')
+})
+
+test('new shift moves current tickets to start and clears current', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Start new shift' })).toHaveCount(0)
+  await addBook(page, lucky)
+  await addBook(page, cash)
+  await setCurrent(page, '1234', '567', '30', 'enter')
+  await setCurrent(page, '2210', '0042', '12', 'enter')
+
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await page.getByRole('button', { name: 'Start new shift' }).click()
+  await expectTotals(page, '37', '$365')
+
+  page.once('dialog', (dialog) => {
+    expect(dialog.message()).toBe('Start a new shift? Current tickets become the new starting tickets.')
+    dialog.accept()
+  })
+  await page.getByRole('button', { name: 'Start new shift' }).click()
+
+  await expect(row(page, '1234', '567').getByRole('cell').nth(3)).toHaveText('30')
+  await expect(row(page, '2210', '0042').getByRole('cell').nth(3)).toHaveText('12')
+  await expect(page.getByLabel('Current ticket for game 1234, book 567')).toHaveValue('')
+  await expect(page.getByLabel('Current ticket for game 2210, book 0042')).toHaveValue('')
+  await expectTotals(page, '0', '$0')
+
+  // Leaving an empty current alone is not an error
+  await setCurrent(page, '1234', '567', '', 'enter')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // New shift counts from the new start, and the old start is now too low
+  await setCurrent(page, '1234', '567', '25', 'enter')
+  await expect(row(page, '1234', '567').getByRole('alert')).toHaveText('Current ticket must be 30 or higher.')
+  await setCurrent(page, '1234', '567', '34', 'enter')
+  await expect(row(page, '1234', '567').getByTestId('sold')).toHaveText('4')
+  await expectTotals(page, '4', '$20')
+
+  await page.reload()
+  await expect(page.getByLabel('Current ticket for game 1234, book 567')).toHaveValue('34')
+  await expect(page.getByLabel('Current ticket for game 2210, book 0042')).toHaveValue('')
+  await expect(row(page, '2210', '0042').getByRole('cell').nth(3)).toHaveText('12')
+  await expectTotals(page, '4', '$20')
+})
+
+test('exports the list as a PDF', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Export PDF' })).toHaveCount(0)
+  await addBook(page, lucky)
+  await setCurrent(page, '1234', '567', '30', 'enter')
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export PDF' }).click()
+  const download = await downloadPromise
+
+  expect(download.suggestedFilename()).toMatch(/^scratchoff-books-\d{4}-\d{2}-\d{2}\.pdf$/)
+  const pdf = readFileSync(await download.path()).toString('latin1')
+  expect(pdf.startsWith('%PDF-')).toBe(true)
+  for (const text of ['Scratch-off books', 'Lucky 7s', '1234', '567', '$125']) expect(pdf).toContain(text)
 })

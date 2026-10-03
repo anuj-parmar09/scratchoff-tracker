@@ -1,33 +1,75 @@
-import { looksLikeScan } from './barcode.ts'
-import { nextFreeSlot, type Games, type ScratchOffBook } from './book.ts'
+import {
+  collection,
+  doc,
+  onSnapshot,
+  query,
+  setDoc,
+  where,
+  writeBatch,
+  type Unsubscribe,
+} from 'firebase/firestore'
+import { forgetScannedNames, type GameInfo, type Games, type ScratchOffBook } from './book.ts'
+import { diffBooks } from './booksReducer.ts'
+import { db } from './firebase.ts'
 
-const KEY = 'scratchoff-books:v1'
-const GAMES_KEY = 'scratchoff-games:v1'
+export type Store = { id: string; name: string }
 
-// Older saved books have text ids instead of slots, and may lack size and replacement fields
-type SavedBook = Omit<ScratchOffBook, 'id' | 'bookSize' | 'endedBooks'> &
-  Partial<Pick<ScratchOffBook, 'bookSize' | 'endedBooks'>> & { id: number | string }
+const booksOf = (storeId: string) => collection(db, 'stores', storeId, 'books')
+const gamesOf = (storeId: string) => collection(db, 'stores', storeId, 'games')
 
-export function loadBooks(): ScratchOffBook[] {
-  const saved: SavedBook[] = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-  const books: ScratchOffBook[] = []
-  const load = (book: SavedBook, id: number) =>
-    books.push({ ...book, id, bookSize: book.bookSize ?? 0, endedBooks: book.endedBooks ?? [] })
-  for (const book of saved) if (typeof book.id === 'number') load(book, book.id)
-  for (const book of saved) if (typeof book.id === 'string') load(book, nextFreeSlot(books)!)
-  return books.toSorted((a, b) => a.id - b.id)
+/** The stores this login can open: its own store, or every store for the owner. */
+export function watchStores(uid: string, onChange: (stores: Store[]) => void): Unsubscribe {
+  const mine = query(collection(db, 'stores'), where('members', 'array-contains', uid))
+  return onSnapshot(mine, (snap) =>
+    onChange(
+      snap.docs.map((d) => ({ id: d.id, name: String(d.data().name) })).toSorted((a, b) => a.name.localeCompare(b.name)),
+    ),
+  )
 }
 
-export function saveBooks(books: ScratchOffBook[]): void {
-  localStorage.setItem(KEY, JSON.stringify(books))
+export function watchBooks(storeId: string, onChange: (books: ScratchOffBook[]) => void): Unsubscribe {
+  return onSnapshot(booksOf(storeId), (snap) =>
+    onChange(snap.docs.map((d) => d.data() as ScratchOffBook).toSorted((a, b) => a.id - b.id)),
+  )
 }
 
-export function loadGames(): Games {
-  const games: Games = JSON.parse(localStorage.getItem(GAMES_KEY) ?? '{}')
-  // Earlier versions could save a scanned barcode as a game's name. Forget those so the name is typed again.
-  return Object.fromEntries(Object.entries(games).filter(([, game]) => !looksLikeScan(game.gameName)))
+export function watchGames(storeId: string, onChange: (games: Games) => void): Unsubscribe {
+  return onSnapshot(gamesOf(storeId), (snap) =>
+    onChange(forgetScannedNames(Object.fromEntries(snap.docs.map((d) => [d.id, d.data() as GameInfo])))),
+  )
 }
 
-export function saveGames(games: Games): void {
-  localStorage.setItem(GAMES_KEY, JSON.stringify(games))
+/** Saves the books an action changed. Firestore shows the change at once, even offline, and syncs later. */
+export function applyBooks(storeId: string, before: ScratchOffBook[], after: ScratchOffBook[]): void {
+  const { write, remove } = diffBooks(before, after)
+  if (write.length === 0 && remove.length === 0) return
+  const batch = writeBatch(db)
+  for (const book of write) batch.set(doc(booksOf(storeId), String(book.id)), book)
+  for (const slot of remove) batch.delete(doc(booksOf(storeId), String(slot)))
+  batch.commit().catch((error) => console.error('Saving books failed', error))
+}
+
+/**
+ * Adds a book to its slot. The returned promise rejects if another device filled that slot first:
+ * the security rules only let an add replace a book it created itself (see addId in firestore.rules).
+ */
+export function addBook(storeId: string, book: ScratchOffBook): Promise<void> {
+  return setDoc(doc(booksOf(storeId), String(book.id)), { ...book, addId: crypto.randomUUID() })
+}
+
+export function saveGame(storeId: string, gameNumber: string, game: GameInfo): void {
+  setDoc(doc(gamesOf(storeId), gameNumber), game).catch((error) => console.error('Saving game failed', error))
+}
+
+/**
+ * Uploads books and games kept in this browser before Firebase. Each book counts as a new add.
+ * The batch is queued locally right away, so it is safe to clear the old copy afterwards, even offline.
+ */
+export function importBooks(storeId: string, books: ScratchOffBook[], games: Games): void {
+  const batch = writeBatch(db)
+  for (const book of books) {
+    batch.set(doc(booksOf(storeId), String(book.id)), { ...book, addId: crypto.randomUUID() })
+  }
+  for (const [gameNumber, game] of Object.entries(games)) batch.set(doc(gamesOf(storeId), gameNumber), game)
+  batch.commit().catch((error) => console.error('Uploading books failed', error))
 }

@@ -37,9 +37,9 @@ export type GameInfo = Pick<ScratchOffBook, 'gameName' | 'ticketPrice' | 'bookSi
 
 export type Games = Record<string, GameInfo>
 
-export function rememberGame(games: Games, book: NewBook): Games {
-  const { gameName, ticketPrice, bookSize } = book
-  return { ...games, [book.gameNumber]: { gameName, ticketPrice, bookSize } }
+/** Earlier versions could save a scanned barcode as a game's name. Forget those so the name is typed again. */
+export function forgetScannedNames(games: Games): Games {
+  return Object.fromEntries(Object.entries(games).filter(([, game]) => !looksLikeScan(game.gameName)))
 }
 
 export type Replacement = Pick<ScratchOffBook, 'bookNumber' | 'startingTicketNumber' | 'bookSize'>

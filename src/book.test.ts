@@ -4,9 +4,9 @@ import {
   bookTotal,
   formatDollars,
   findBook,
+  forgetScannedNames,
   isSameBook,
   nextFreeSlot,
-  rememberGame,
   ticketsSold,
   totals,
   ticketsLeft,
@@ -223,21 +223,12 @@ test('validateReplacement rejects book numbers already used for the game', () =>
   assert.equal(validateReplacement(old, replacement, [old, book({ id: 2, gameNumber: '9999', bookNumber: '568' })]), null)
 })
 
-test('rememberGame adds a game without changing the input', () => {
-  const games = Object.freeze({})
-  assert.deepEqual(rememberGame(games, book()), { '1234': { gameName: 'Lucky 7s', ticketPrice: 5, bookSize: 150 } })
-  assert.deepEqual(games, {})
-})
-
-test('rememberGame replaces what was remembered and keeps other games', () => {
+test('forgetScannedNames drops games whose name is a barcode', () => {
   const games = {
-    '1234': { gameName: 'Lucky', ticketPrice: 1 as const, bookSize: 300 },
-    '818': { gameName: 'Cash', ticketPrice: 10 as const, bookSize: 48 },
+    '786': { gameName: '78603644602644937767', ticketPrice: 10 as const, bookSize: 26 },
+    '818': { gameName: 'Cash Blast', ticketPrice: 10 as const, bookSize: 48 },
   }
-  assert.deepEqual(rememberGame(games, book()), {
-    '1234': { gameName: 'Lucky 7s', ticketPrice: 5, bookSize: 150 },
-    '818': { gameName: 'Cash', ticketPrice: 10, bookSize: 48 },
-  })
+  assert.deepEqual(forgetScannedNames(games), { '818': games['818'] })
 })
 
 test('findBook matches current and ended books of the same game', () => {

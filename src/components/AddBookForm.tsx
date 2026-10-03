@@ -15,7 +15,8 @@ import { useBarcodeScanner } from '../useBarcodeScanner.ts'
 type Props = {
   books: ScratchOffBook[]
   games: Games
-  onAdd: (book: NewBook) => void
+  /** Rejects if another device filled the slot first. */
+  onAdd: (book: NewBook) => Promise<void>
 }
 
 export function AddBookForm({ books, games, onAdd }: Props) {
@@ -75,7 +76,9 @@ export function AddBookForm({ books, games, onAdd }: Props) {
     const validationError = validateNewBook(values, books)
     setError(validationError)
     if (validationError) return
-    onAdd({ ...values, id: Number(values.id), bookSize: Number(values.bookSize), startingTicketNumber: Number(values.startingTicketNumber) })
+    const slot = Number(values.id)
+    onAdd({ ...values, id: slot, bookSize: Number(values.bookSize), startingTicketNumber: Number(values.startingTicketNumber) })
+      .catch(() => setError(`Slot ${slot} was just used on another device. Add this book to a different slot.`))
     form.reset()
     form.querySelector<HTMLInputElement>('[name=scan]')!.focus()
   }

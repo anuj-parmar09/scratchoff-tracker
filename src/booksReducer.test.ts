@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { NewBook, ScratchOffBook } from './book.ts'
-import { booksReducer } from './booksReducer.ts'
+import { booksReducer, diffBooks } from './booksReducer.ts'
 
 const newBook: NewBook = {
   id: 1,
@@ -132,4 +132,26 @@ test('newShift keeps start when current was never entered', () => {
   const state = booksReducer(withOneBook(), { type: 'newShift' })
   const next = booksReducer(state, { type: 'newShift' })
   assert.deepEqual(next, [{ ...newBook, id: state[0].id, currentTicketNumber: null, endedBooks: [] }])
+})
+
+test('diffBooks writes only the books an action changed', () => {
+  const state = withTwoBooks()
+  const next = booksReducer(state, { type: 'updateCurrent', id: state[1].id, currentTicketNumber: 20 })
+  assert.deepEqual(diffBooks(state, next), { write: [next[1]], remove: [] })
+})
+
+test('diffBooks writes added and replaced books and removes deleted ones', () => {
+  const state = withTwoBooks()
+  assert.deepEqual(diffBooks(state, booksReducer(state, { type: 'delete', id: 1 })), { write: [], remove: [1] })
+  const added = booksReducer(state, { type: 'add', book: { ...newBook, id: 3, bookNumber: '569' } })
+  assert.deepEqual(diffBooks(state, added), { write: [added[2]], remove: [] })
+  const replaced = booksReducer(state, { type: 'replace', id: 2, replacement })
+  assert.deepEqual(diffBooks(state, replaced), { write: [replaced[1]], remove: [] })
+})
+
+test('diffBooks writes every book on a new shift and nothing when nothing changed', () => {
+  const state = withTwoBooks()
+  const next = booksReducer(state, { type: 'newShift' })
+  assert.deepEqual(diffBooks(state, next).write, next)
+  assert.deepEqual(diffBooks(state, booksReducer(state, { type: 'delete', id: 99 })), { write: [], remove: [] })
 })

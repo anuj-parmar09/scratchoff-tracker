@@ -1,11 +1,32 @@
 import { formatDollars, totals, type ScratchOffBook } from '../book.ts'
 
-export function Dashboard({ books }: { books: ScratchOffBook[] }) {
+type Props = {
+  books: ScratchOffBook[]
+  storeName: string
+  /** Only for logins with more than one store. */
+  onSwitchStore?: () => void
+  onSignOut: () => void
+}
+
+export function Dashboard({ books, storeName, onSwitchStore, onSignOut }: Props) {
   const { ticketsSold, revenue } = totals(books)
 
   return (
     <header className="dashboard">
-      <h1>Scratch-off books</h1>
+      <div className="store-heading">
+        <p className="app-name">Scratch-off books</p>
+        <h1>{storeName}</h1>
+        <div className="header-actions">
+          {onSwitchStore && (
+            <button type="button" onClick={onSwitchStore}>
+              Switch store
+            </button>
+          )}
+          <button type="button" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
+      </div>
       <dl>
         <div>
           <dt>Tickets sold</dt>

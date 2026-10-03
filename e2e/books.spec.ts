@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, reloadWhenSaved, saveGameAsAdmin, saved, test } from './fixtures.ts'
 
 type Book = { slot: string; name: string; game: string; book: string; price: string; size: string; start: string }
 
@@ -12,6 +13,7 @@ async function addBook(page: Page, { slot, name, game, book, price, size, start 
   await page.getByLabel('Tickets in book').fill(size)
   await page.getByLabel('Starting ticket').fill(start)
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
 }
 
 function row(page: Page, game: string, book: string) {
@@ -49,10 +51,6 @@ async function expectTotals(page: Page, tickets: string, revenue: string) {
 const lucky = { slot: '1', name: 'Lucky 7s', game: '1234', book: '567', price: '$5', size: '150', start: '5' }
 const cash = { slot: '2', name: 'Cash Blast', game: '2210', book: '0042', price: '$20', size: '50', start: '1' }
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('/')
-})
-
 test('starts empty with zero totals', async ({ page }) => {
   await expect(page.getByText('No active books yet')).toBeVisible()
   await expectTotals(page, '0', '$0')
@@ -82,7 +80,7 @@ test('books are listed by slot and keep it through reload and replacement', asyn
   const form = page.getByRole('form', { name: 'Replace book 567' })
   await form.getByLabel('New book number').fill('568')
   await form.getByRole('button', { name: 'Replace' }).click()
-  await page.reload()
+  await reloadWhenSaved(page)
 
   await expect(row(page, '1234', '568').getByRole('cell').first()).toHaveText('5')
   await expect(row(page, '2210', '0042').getByRole('cell').first()).toHaveText('2')
@@ -109,6 +107,7 @@ test('adds a book with current ticket equal to the starting ticket', async ({ pa
 
 test('rejects incomplete, invalid, and duplicate books', async ({ page }) => {
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
   await expect(page.getByRole('alert')).toHaveText('Fill in game name, game number, and book number.')
 
   await addBook(page, { ...lucky, size: '' })
@@ -193,7 +192,7 @@ test('data survives a reload', async ({ page }) => {
   await setCurrent(page, '1234', '567', '30', 'enter')
   await setCurrent(page, '2210', '0042', '13', 'enter')
 
-  await page.reload()
+  await reloadWhenSaved(page)
 
   await expect(page.getByLabel('Current ticket for game 1234, book 567')).toHaveValue('30')
   await expect(page.getByLabel('Current ticket for game 2210, book 0042')).toHaveValue('13')
@@ -234,7 +233,7 @@ test('new shift moves current tickets to start and clears current', async ({ pag
   await expect(row(page, '1234', '567').getByTestId('sold')).toHaveText('4')
   await expectTotals(page, '4', '$20')
 
-  await page.reload()
+  await reloadWhenSaved(page)
   await expect(page.getByLabel('Current ticket for game 1234, book 567')).toHaveValue('34')
   await expect(page.getByLabel('Current ticket for game 2210, book 0042')).toHaveValue('')
   await expect(row(page, '2210', '0042').getByRole('cell').nth(4)).toHaveText('13')
@@ -311,7 +310,7 @@ test('replaces a sold-out book in the same row', async ({ page }) => {
   const pdf = readFileSync(await (await downloadPromise).path()).toString('latin1')
   expect(pdf).toContain('568 \\(+146 from 567\\)')
 
-  await page.reload()
+  await reloadWhenSaved(page)
   await expect(r.getByRole('cell').nth(2)).toHaveText('568+146 from book 567')
   await expectTotals(page, '157', '$785')
 
@@ -342,6 +341,7 @@ test('scanning a new game fills in game, book, and size', async ({ page }) => {
   await page.getByLabel('Game name').fill('Cash Blast')
   await page.getByLabel('Ticket price').selectOption('$10')
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
 
   const r = row(page, '818', '002814')
   await expect(r.getByRole('cell').first()).toHaveText('1')
@@ -356,6 +356,7 @@ test('scanning a remembered game fills in everything, even after a reload', asyn
   await page.getByLabel('Game name').fill('Cash Blast')
   await page.getByLabel('Ticket price').selectOption('$10')
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
 
   await scan(page, '8180028150487970')
   await expectForm(page, {
@@ -372,7 +373,7 @@ test('scanning a remembered game fills in everything, even after a reload', asyn
   await expect(row(page, '818', '002815').getByRole('cell').first()).toHaveText('2')
   await expect(page.getByLabel('Scan barcode')).toBeFocused()
 
-  await page.reload()
+  await reloadWhenSaved(page)
   await scan(page, '8180028160487970')
   await expectForm(page, { 'Game name': 'Cash Blast', 'Ticket price': '10', 'Book number': '002816' })
 })
@@ -381,10 +382,12 @@ test('the remembered game follows the latest edits', async ({ page }) => {
   await scan(page, '8180028140487970')
   await page.getByLabel('Game name').fill('Cash Blast')
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
   await scan(page, '8180028150487970')
   await page.getByLabel('Game name').fill('Cash Blast Deluxe')
   await page.getByLabel('Ticket price').selectOption('$20')
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
 
   await scan(page, '8180028160487970')
   await expectForm(page, { 'Game name': 'Cash Blast Deluxe', 'Ticket price': '20' })
@@ -394,6 +397,7 @@ test('bad and duplicate scans show an error and leave the form alone', async ({ 
   await scan(page, '8180028140487970')
   await page.getByLabel('Game name').fill('Cash Blast')
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
 
   await page.getByLabel('Game name').fill('Typed name')
   await scan(page, '123')
@@ -451,6 +455,7 @@ test('reads a real 20-digit scan in the add and new book forms', async ({ page }
   })
   await page.getByLabel('Game name').fill('Lucky Cash')
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
 
   await page.getByRole('button', { name: 'New book for game 786, book 036446' }).click()
   const form = page.getByRole('form', { name: 'Replace book 036446' })
@@ -469,6 +474,7 @@ test('a scan of the wrong length shows what was scanned and fills nothing', asyn
   }
 
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
   await addBook(page, lucky)
   await page.getByRole('button', { name: 'New book for game 1234, book 567' }).click()
   const form = page.getByRole('form', { name: 'Replace book 567' })
@@ -481,6 +487,7 @@ test('scanning a new book mid-shift fills in only its book number and size', asy
   await scan(page, '8180028140487970')
   await page.getByLabel('Game name').fill('Cash Blast')
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
 
   await page.getByRole('button', { name: 'New book for game 818, book 002814' }).click()
   const form = page.getByRole('form', { name: 'Replace book 002814' })
@@ -510,6 +517,7 @@ for (const suffix of ['Tab', 'none'] as const) {
 
     await page.getByLabel('Game name').fill('Cash Blast')
     await page.getByRole('button', { name: 'Add book' }).click()
+    await saved(page)
 
     // A remembered game moves to Add book without adding it
     await scanInto(page, 'Scan barcode', '8180028160487970', suffix)
@@ -538,6 +546,7 @@ test('a slow scanner ending with Enter does not submit either form', async ({ pa
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByLabel('Game name').fill('Cash Blast')
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
 
   await slowScan('Scan barcode', '8180028160487970')
   await expect(page.getByRole('button', { name: 'Add book' })).toBeFocused()
@@ -557,14 +566,9 @@ test('a slow scanner ending with Enter does not submit either form', async ({ pa
   await expect(row(page, '818', '002815')).toHaveCount(1)
 })
 
-test('a barcode remembered as a game name is never filled in', async ({ page }) => {
-  await page.evaluate(() =>
-    localStorage.setItem(
-      'scratchoff-games:v1',
-      JSON.stringify({ '786': { gameName: '78603644602644937767', ticketPrice: 10, bookSize: 26 } }),
-    ),
-  )
-  await page.reload()
+test('a barcode remembered as a game name is never filled in', async ({ page, store }) => {
+  await saveGameAsAdmin(store.storeId, '786', '78603644602644937767', 10, 26)
+  await reloadWhenSaved(page)
 
   await scanInto(page, 'Scan barcode', '78603644702644937767')
   await expectForm(page, { 'Game name': '', 'Game number': '786', 'Book number': '036447', 'Tickets in book': '26' })
@@ -573,6 +577,7 @@ test('a barcode remembered as a game name is never filled in', async ({ page }) 
   // Once a real name is typed, it is the one remembered
   await page.keyboard.type('Lucky Cash')
   await page.getByRole('button', { name: 'Add book' }).click()
+  await saved(page)
   await scanInto(page, 'Scan barcode', '78603644802644937767')
   await expectForm(page, { 'Game name': 'Lucky Cash', 'Book number': '036448' })
 })
@@ -604,7 +609,7 @@ test('scanning into Current sets it to the ticket number', async ({ page }) => {
   }
   await expectTotals(page, '34', '$340')
 
-  await page.reload()
+  await reloadWhenSaved(page)
   await expect(page.getByLabel(current786)).toHaveValue('35')
 })
 

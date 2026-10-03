@@ -1,8 +1,11 @@
 node_modules
 dist
+dist-test
 *.local
 .DS_Store
 test-results
 playwright-report
 blob-report
 playwright/.cache
+firestore-debug.log
+firebase-debug.log

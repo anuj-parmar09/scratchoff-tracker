@@ -48,3 +48,15 @@ export function booksReducer(books: ScratchOffBook[], action: BooksAction): Scra
       }))
   }
 }
+
+/**
+ * What changed between two lists of books, so only those documents are saved.
+ * The reducer keeps every unchanged book as the same object, so comparing by reference is enough.
+ */
+export function diffBooks(before: ScratchOffBook[], after: ScratchOffBook[]) {
+  const kept = new Set(after.map((book) => book.id))
+  return {
+    write: after.filter((book) => !before.includes(book)),
+    remove: before.filter((book) => !kept.has(book.id)).map((book) => book.id),
+  }
+}

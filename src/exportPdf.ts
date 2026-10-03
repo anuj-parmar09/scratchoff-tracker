@@ -1,12 +1,19 @@
 import { bookTotal, formatDollars, ticketsSold, totals, type ScratchOffBook } from './book.ts'
 
-export const PDF_HEAD = ['Game', 'Game #', 'Book', 'Price', 'Start', 'Current', 'Sold', 'Total']
+export const PDF_HEAD = ['Slot', 'Game', 'Game #', 'Book', 'Price', 'Start', 'Current', 'Sold', 'Total']
+
+function bookCell(book: ScratchOffBook): string {
+  if (book.endedBooks.length === 0) return book.bookNumber
+  const ended = book.endedBooks.map((ended) => `+${ended.sold} from ${ended.bookNumber}`).join(', ')
+  return `${book.bookNumber} (${ended})`
+}
 
 export function pdfBody(books: ScratchOffBook[]): string[][] {
   return books.map((book) => [
+    String(book.id),
     book.gameName,
     book.gameNumber,
-    book.bookNumber,
+    bookCell(book),
     `$${book.ticketPrice}`,
     String(book.startingTicketNumber),
     String(book.currentTicketNumber ?? ''),
@@ -17,7 +24,7 @@ export function pdfBody(books: ScratchOffBook[]): string[][] {
 
 export function pdfFoot(books: ScratchOffBook[]): string[] {
   const { ticketsSold, revenue } = totals(books)
-  return ['Total', '', '', '', '', '', ticketsSold.toLocaleString('en-US'), formatDollars(revenue)]
+  return ['Total', '', '', '', '', '', '', ticketsSold.toLocaleString('en-US'), formatDollars(revenue)]
 }
 
 /** Local date as YYYY-MM-DD. */
@@ -43,7 +50,7 @@ export async function exportPdf(books: ScratchOffBook[]): Promise<void> {
     footStyles: { fillColor: [232, 235, 229], textColor: [28, 42, 41] },
     // Right-align the number columns in the header, body, and footer
     didParseCell: ({ cell, column }) => {
-      if (column.index >= 4) cell.styles.halign = 'right'
+      if (column.index >= 5) cell.styles.halign = 'right'
     },
   })
   doc.save(`scratchoff-books-${isoDate(now)}.pdf`)

@@ -1,15 +1,16 @@
-import type { ScratchOffBook } from '../book.ts'
+import type { Replacement, ScratchOffBook } from '../book.ts'
 import { BookRow } from './BookRow.tsx'
 import { exportPdf } from '../exportPdf.ts'
 
 type Props = {
   books: ScratchOffBook[]
-  onUpdateCurrent: (id: string, currentTicketNumber: number) => void
-  onDelete: (id: string) => void
+  onUpdateCurrent: (id: number, currentTicketNumber: number) => void
+  onReplace: (id: number, replacement: Replacement) => void
+  onDelete: (id: number) => void
   onNewShift: () => void
 }
 
-export function BookList({ books, onUpdateCurrent, onDelete, onNewShift }: Props) {
+export function BookList({ books, onUpdateCurrent, onReplace, onDelete, onNewShift }: Props) {
   function confirmNewShift() {
     if (window.confirm('Start a new shift? Current tickets become the new starting tickets.')) onNewShift()
   }
@@ -36,6 +37,7 @@ export function BookList({ books, onUpdateCurrent, onDelete, onNewShift }: Props
           <table>
             <thead>
               <tr>
+                <th scope="col" className="slot">Slot</th>
                 <th scope="col">Game</th>
                 <th scope="col">Book</th>
                 <th scope="col">Price</th>
@@ -51,7 +53,9 @@ export function BookList({ books, onUpdateCurrent, onDelete, onNewShift }: Props
                 <BookRow
                   key={book.id}
                   book={book}
+                  books={books}
                   onUpdateCurrent={(value) => onUpdateCurrent(book.id, value)}
+                  onReplace={(replacement) => onReplace(book.id, replacement)}
                   onDelete={() => onDelete(book.id)}
                 />
               ))}

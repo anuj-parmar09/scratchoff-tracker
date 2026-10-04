@@ -4,12 +4,26 @@ import type { Games, ScratchOffBook } from './book.ts'
 import { booksReducer, type BooksAction } from './booksReducer.ts'
 import { auth } from './firebase.ts'
 import { clearLegacyData, loadBooks, loadGames } from './legacy.ts'
-import { addBook, applyBooks, importBooks, saveGame, watchBooks, watchGames, watchStores, type Store } from './storage.ts'
+import { exportCurrentPdf, exportShiftPdf } from './exportPdf.ts'
+import type { Shift } from './shifts.ts'
+import {
+  addBook,
+  applyBooks,
+  importBooks,
+  saveGame,
+  startNewShift,
+  watchBooks,
+  watchGames,
+  watchShifts,
+  watchStores,
+  type Store,
+} from './storage.ts'
 import { SignIn } from './components/SignIn.tsx'
 import { StorePicker } from './components/StorePicker.tsx'
 import { Dashboard } from './components/Dashboard.tsx'
 import { AddBookForm } from './components/AddBookForm.tsx'
 import { BookList } from './components/BookList.tsx'
+import { PastShifts } from './components/PastShifts.tsx'
 
 export default function App() {
   // undefined while Firebase checks for a saved sign-in
@@ -41,9 +55,11 @@ function Stores({ user }: { user: User }) {
 function StoreBooks({ store, onSwitchStore }: { store: Store; onSwitchStore?: () => void }) {
   const [books, setBooks] = useState<ScratchOffBook[] | null>(null)
   const [games, setGames] = useState<Games | null>(null)
+  const [shifts, setShifts] = useState<Shift[]>([])
   const [legacyBooks, setLegacyBooks] = useState(loadBooks)
   useEffect(() => watchBooks(store.id, setBooks), [store.id])
   useEffect(() => watchGames(store.id, setGames), [store.id])
+  useEffect(() => watchShifts(store.id, setShifts), [store.id])
 
   if (!books || !games) return <p className="loading">Loading…</p>
 
@@ -82,8 +98,10 @@ function StoreBooks({ store, onSwitchStore }: { store: Store; onSwitchStore?: ()
           onUpdateCurrent={(id, currentTicketNumber) => dispatch({ type: 'updateCurrent', id, currentTicketNumber })}
           onReplace={(id, replacement) => dispatch({ type: 'replace', id, replacement })}
           onDelete={(id) => dispatch({ type: 'delete', id })}
-          onNewShift={() => dispatch({ type: 'newShift' })}
+          onNewShift={() => startNewShift(store.id, books)}
+          onExport={() => exportCurrentPdf(books, store.name)}
         />
+        <PastShifts shifts={shifts} onExport={(shift) => exportShiftPdf(shift.books, store.name, shift.endedAt)} />
       </main>
     </>
   )

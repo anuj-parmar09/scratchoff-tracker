@@ -411,3 +411,21 @@ tr.replacing td {
   border-left: 4px solid var(--accent);
   border-radius: 4px;
 }
+
+/* Past shifts, collapsed until opened */
+.past-shifts summary {
+  cursor: pointer;
+  list-style-position: inside;
+  margin-bottom: 0.75rem;
+}
+
+.past-shifts summary h2 {
+  display: inline;
+  margin: 0;
+}
+
+.hint {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}

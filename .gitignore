@@ -9,3 +9,4 @@ blob-report
 playwright/.cache
 firestore-debug.log
 firebase-debug.log
+.firebase/

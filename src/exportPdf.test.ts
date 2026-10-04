@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { ScratchOffBook } from './book.ts'
-import { PDF_HEAD, isoDate, pdfBody, pdfFoot } from './exportPdf.ts'
+import { PDF_HEAD, formatDateTime, isoDate, pdfBody, pdfFileName, pdfFoot } from './exportPdf.ts'
 
 const books: ScratchOffBook[] = [
   {
@@ -68,4 +68,14 @@ test('pdfBody notes books that ended this shift', () => {
     '307',
     '$1,535',
   ])
+})
+
+test('formatDateTime shows the date and time', () => {
+  assert.equal(formatDateTime(new Date(2026, 9, 3, 22, 15)), 'Oct 3, 2026, 10:15 PM')
+  assert.equal(formatDateTime(new Date(2026, 0, 5, 7, 5)), 'Jan 5, 2026, 7:05 AM')
+})
+
+test('pdfFileName uses the label, date, and time', () => {
+  assert.equal(pdfFileName('Taylor Ave shift', new Date(2026, 9, 3, 22, 15)), 'taylor-ave-shift-2026-10-03-2215.pdf')
+  assert.equal(pdfFileName("  Bel Air's #2 ", new Date(2026, 0, 5, 7, 5)), 'bel-air-s-2-2026-01-05-0705.pdf')
 })

@@ -27,20 +27,49 @@ export function pdfFoot(books: ScratchOffBook[]): string[] {
   return ['Total', '', '', '', '', '', '', ticketsSold.toLocaleString('en-US'), formatDollars(revenue)]
 }
 
+const pad = (n: number) => String(n).padStart(2, '0')
+
 /** Local date as YYYY-MM-DD. */
 export function isoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-export async function exportPdf(books: ScratchOffBook[]): Promise<void> {
-  const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
+/** e.g. "Oct 3, 2026, 10:15 PM" */
+export function formatDateTime(date: Date): string {
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
+/** e.g. "taylor-ave-shift-2026-10-03-2215.pdf". The time keeps two shifts on one day apart. */
+export function pdfFileName(label: string, date: Date): string {
+  const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return `${slug}-${isoDate(date)}-${pad(date.getHours())}${pad(date.getMinutes())}.pdf`
+}
+
+/** The live books right now. */
+export function exportCurrentPdf(books: ScratchOffBook[], storeName: string): Promise<void> {
   const now = new Date()
+  return exportPdf(books, storeName, `Exported ${formatDateTime(now)}`, pdfFileName(storeName, now))
+}
+
+/** A saved shift, as it stood when Start new shift was clicked. */
+export function exportShiftPdf(books: ScratchOffBook[], storeName: string, endedAt: number): Promise<void> {
+  const saved = new Date(endedAt)
+  return exportPdf(books, `${storeName} - shift report`, `Saved ${formatDateTime(saved)}`, pdfFileName(`${storeName} shift`, saved))
+}
+
+async function exportPdf(books: ScratchOffBook[], title: string, subtitle: string, fileName: string): Promise<void> {
+  const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const doc = new jsPDF()
   doc.setFontSize(16)
-  doc.text('Scratch-off books', 14, 18)
+  doc.text(title, 14, 18)
   doc.setFontSize(10)
-  doc.text(now.toLocaleString('en-US'), 14, 25)
+  doc.text(subtitle, 14, 25)
   autoTable(doc, {
     startY: 30,
     head: [PDF_HEAD],
@@ -53,5 +82,5 @@ export async function exportPdf(books: ScratchOffBook[]): Promise<void> {
       if (column.index >= 5) cell.styles.halign = 'right'
     },
   })
-  doc.save(`scratchoff-books-${isoDate(now)}.pdf`)
+  doc.save(fileName)
 }

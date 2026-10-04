@@ -211,7 +211,9 @@ test('new shift moves current tickets to start and clears current', async ({ pag
   await expectTotals(page, '37', '$365')
 
   page.once('dialog', (dialog) => {
-    expect(dialog.message()).toBe('Start a new shift? Current tickets become the new starting tickets.')
+    expect(dialog.message()).toBe(
+      'Start a new shift? This shift is saved to Past shifts, and current tickets become the new starting tickets.',
+    )
     dialog.accept()
   })
   await page.getByRole('button', { name: 'Start new shift' }).click()
@@ -249,10 +251,10 @@ test('exports the list as a PDF', async ({ page }) => {
   await page.getByRole('button', { name: 'Export PDF' }).click()
   const download = await downloadPromise
 
-  expect(download.suggestedFilename()).toMatch(/^scratchoff-books-\d{4}-\d{2}-\d{2}\.pdf$/)
+  expect(download.suggestedFilename()).toMatch(/^main-street-\d{4}-\d{2}-\d{2}-\d{4}\.pdf$/)
   const pdf = readFileSync(await download.path()).toString('latin1')
   expect(pdf.startsWith('%PDF-')).toBe(true)
-  for (const text of ['Scratch-off books', 'Slot', 'Lucky 7s', '1234', '567', '$125']) expect(pdf).toContain(text)
+  for (const text of ['Main Street', 'Exported', 'Slot', 'Lucky 7s', '1234', '567', '$125']) expect(pdf).toContain(text)
 })
 
 test('rejects a current ticket past the end of the book', async ({ page }) => {

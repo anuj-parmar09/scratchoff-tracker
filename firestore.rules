@@ -22,6 +22,11 @@ service cloud.firestore {
       match /games/{gameNumber} {
         allow read, write: if isMember(storeId);
       }
+
+      // Saved shifts are a record: they can be added and deleted (only the newest 30 are kept), never changed
+      match /shifts/{shiftId} {
+        allow read, create, delete: if isMember(storeId);
+      }
     }
   }
 }

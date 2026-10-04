@@ -1,6 +1,5 @@
 import type { Replacement, ScratchOffBook } from '../book.ts'
 import { BookRow } from './BookRow.tsx'
-import { exportPdf } from '../exportPdf.ts'
 
 type Props = {
   books: ScratchOffBook[]
@@ -8,11 +7,13 @@ type Props = {
   onReplace: (id: number, replacement: Replacement) => void
   onDelete: (id: number) => void
   onNewShift: () => void
+  onExport: () => void
 }
 
-export function BookList({ books, onUpdateCurrent, onReplace, onDelete, onNewShift }: Props) {
+export function BookList({ books, onUpdateCurrent, onReplace, onDelete, onNewShift, onExport }: Props) {
   function confirmNewShift() {
-    if (window.confirm('Start a new shift? Current tickets become the new starting tickets.')) onNewShift()
+    const message = 'Start a new shift? This shift is saved to Past shifts, and current tickets become the new starting tickets.'
+    if (window.confirm(message)) onNewShift()
   }
 
   return (
@@ -21,7 +22,7 @@ export function BookList({ books, onUpdateCurrent, onReplace, onDelete, onNewShi
         <h2 id="books-heading">Active books</h2>
         {books.length > 0 && (
           <div className="actions">
-            <button type="button" className="secondary" onClick={() => exportPdf(books)}>
+            <button type="button" className="secondary" onClick={onExport}>
               Export PDF
             </button>
             <button type="button" onClick={confirmNewShift}>

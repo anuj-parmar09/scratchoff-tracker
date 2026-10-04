@@ -1,21 +1,27 @@
 import {
   collection,
   doc,
+  getDocs,
+  limit,
   onSnapshot,
+  orderBy,
   query,
   setDoc,
   where,
   writeBatch,
   type Unsubscribe,
+  type WriteBatch,
 } from 'firebase/firestore'
 import { forgetScannedNames, type GameInfo, type Games, type ScratchOffBook } from './book.ts'
-import { diffBooks } from './booksReducer.ts'
+import { booksReducer, diffBooks } from './booksReducer.ts'
 import { db } from './firebase.ts'
+import { KEEP_SHIFTS, shiftsToDelete, type Shift } from './shifts.ts'
 
 export type Store = { id: string; name: string }
 
 const booksOf = (storeId: string) => collection(db, 'stores', storeId, 'books')
 const gamesOf = (storeId: string) => collection(db, 'stores', storeId, 'games')
+const shiftsOf = (storeId: string) => collection(db, 'stores', storeId, 'shifts')
 
 /** The stores this login can open: its own store, or every store for the owner. */
 export function watchStores(uid: string, onChange: (stores: Store[]) => void): Unsubscribe {
@@ -41,12 +47,48 @@ export function watchGames(storeId: string, onChange: (games: Games) => void): U
 
 /** Saves the books an action changed. Firestore shows the change at once, even offline, and syncs later. */
 export function applyBooks(storeId: string, before: ScratchOffBook[], after: ScratchOffBook[]): void {
-  const { write, remove } = diffBooks(before, after)
-  if (write.length === 0 && remove.length === 0) return
   const batch = writeBatch(db)
+  if (!addBookChanges(batch, storeId, before, after)) return
+  batch.commit().catch((error) => console.error('Saving books failed', error))
+}
+
+/** Adds the books that changed to the batch. Returns false when nothing changed. */
+function addBookChanges(batch: WriteBatch, storeId: string, before: ScratchOffBook[], after: ScratchOffBook[]): boolean {
+  const { write, remove } = diffBooks(before, after)
   for (const book of write) batch.set(doc(booksOf(storeId), String(book.id)), book)
   for (const slot of remove) batch.delete(doc(booksOf(storeId), String(slot)))
-  batch.commit().catch((error) => console.error('Saving books failed', error))
+  return write.length > 0 || remove.length > 0
+}
+
+/** The store's saved shifts, newest first. */
+export function watchShifts(storeId: string, onChange: (shifts: Shift[]) => void): Unsubscribe {
+  const newest = query(shiftsOf(storeId), orderBy('endedAt', 'desc'), limit(KEEP_SHIFTS))
+  return onSnapshot(newest, (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Shift, 'id'>) }))))
+}
+
+/**
+ * Saves the finished shift and starts the next one in a single batch, so one never happens without the other.
+ * Then deletes shifts beyond the newest 30.
+ */
+export function startNewShift(storeId: string, books: ScratchOffBook[]): void {
+  const batch = writeBatch(db)
+  batch.set(doc(shiftsOf(storeId)), { endedAt: Date.now(), books })
+  addBookChanges(batch, storeId, books, booksReducer(books, { type: 'newShift' }))
+  // Clean up once the new shift has reached the database (after reconnecting, if offline), so it is counted
+  batch
+    .commit()
+    .then(() => deleteOldShifts(storeId))
+    .catch((error) => console.error('Starting a new shift failed', error))
+}
+
+async function deleteOldShifts(storeId: string): Promise<void> {
+  // Usually one more than the limit, since this runs after every new shift
+  const snap = await getDocs(shiftsOf(storeId))
+  const old = shiftsToDelete(snap.docs.map((d) => ({ id: d.id, endedAt: d.data().endedAt as number })))
+  if (old.length === 0) return
+  const batch = writeBatch(db)
+  for (const id of old) batch.delete(doc(shiftsOf(storeId), id))
+  await batch.commit()
 }
 
 /**

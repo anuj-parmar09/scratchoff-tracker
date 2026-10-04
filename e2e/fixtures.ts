@@ -62,6 +62,30 @@ export async function saveGameAsAdmin(storeId: string, gameNumber: string, gameN
   })
 }
 
+/** Saves `count` shifts with ids old-01, old-02, … where old-01 is the oldest, a day apart. */
+export async function seedShifts(storeId: string, count: number) {
+  const day = 24 * 60 * 60 * 1000
+  for (let i = 1; i <= count; i++) {
+    const id = `old-${String(i).padStart(2, '0')}`
+    await fetch(`${FIRESTORE}/stores/${storeId}/shifts/${id}`, {
+      method: 'PATCH',
+      headers: ADMIN,
+      body: JSON.stringify({
+        fields: {
+          endedAt: { integerValue: String(Date.now() - (count + 1 - i) * day) },
+          books: { arrayValue: { values: [] } },
+        },
+      }),
+    })
+  }
+}
+
+export async function shiftIds(storeId: string): Promise<string[]> {
+  const response = await fetch(`${FIRESTORE}/stores/${storeId}/shifts?pageSize=100`, { headers: ADMIN })
+  const { documents = [] } = await response.json()
+  return documents.map((d: { name: string }) => d.name.split('/').at(-1))
+}
+
 /** Reads a store document path as this login. Returns the HTTP status: 200 allowed, 403 denied. */
 export async function readAs(login: Login, path: string): Promise<number> {
   const response = await fetch(`${FIRESTORE}/${path}`, { headers: { Authorization: `Bearer ${await idToken(login)}` } })
